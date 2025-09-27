@@ -1,0 +1,134 @@
+import java.io.*;
+import java.nio.file.*;
+import java.time.LocalDate;
+import java.util.*;
+
+public class WeatherLogger {
+    private static final String FILE_NAME = "weather_log.csv";
+
+    // Ensure CSV exists with headers
+    private static void initFile() throws IOException {
+        if (!Files.exists(Paths.get(FILE_NAME))) {
+            try (PrintWriter writer = new PrintWriter(new FileWriter(FILE_NAME, true))) {
+                writer.println("Date,Temperature,Humidity,Rainfall");
+            }
+        }
+    }
+
+    // Log daily weather
+    private static void logWeather(double temp, double humidity, double rainfall) throws IOException {
+        String today = LocalDate.now().toString();
+        try (PrintWriter writer = new PrintWriter(new FileWriter(FILE_NAME, true))) {
+            writer.printf("%s,%.2f,%.2f,%.2f%n", today, temp, humidity, rainfall);
+        }
+        System.out.println("✅ Data logged successfully for " + today);
+    }
+
+    // Read all data
+    private static List<String[]> readData() throws IOException {
+        List<String[]> records = new ArrayList<>();
+        try (BufferedReader br = new BufferedReader(new FileReader(FILE_NAME))) {
+            String line;
+            br.readLine(); // skip header
+            while ((line = br.readLine()) != null) {
+                records.add(line.split(","));
+            }
+        }
+        return records;
+    }
+
+    // Generate report (last N days)
+    private static void generateReport(int days) throws IOException {
+        List<String[]> data = readData();
+        if (data.isEmpty()) {
+            System.out.println("⚠️ No data available.");
+            return;
+        }
+
+        LocalDate cutoff = LocalDate.now().minusDays(days);
+        double maxTemp = Double.NEGATIVE_INFINITY, minTemp = Double.POSITIVE_INFINITY;
+        double maxRain = Double.NEGATIVE_INFINITY;
+        double sumTemp = 0, sumHumidity = 0, sumRain = 0;
+        int count = 0;
+
+        String hottestDay = "", coldestDay = "", rainiestDay = "";
+
+        for (String[] row : data) {
+            LocalDate date = LocalDate.parse(row[0]);
+            double temp = Double.parseDouble(row[1]);
+            double humidity = Double.parseDouble(row[2]);
+            double rain = Double.parseDouble(row[3]);
+
+            if (date.isAfter(cutoff)) {
+                count++;
+                sumTemp += temp;
+                sumHumidity += humidity;
+                sumRain += rain;
+
+                if (temp > maxTemp) {
+                    maxTemp = temp;
+                    hottestDay = row[0];
+                }
+                if (temp < minTemp) {
+                    minTemp = temp;
+                    coldestDay = row[0];
+                }
+                if (rain > maxRain) {
+                    maxRain = rain;
+                    rainiestDay = row[0];
+                }
+            }
+        }
+
+        if (count == 0) {
+            System.out.println("⚠️ No data for the last " + days + " days.");
+            return;
+        }
+
+        System.out.println("\n📊 Report for last " + days + " days:");
+        System.out.printf("Avg Temp: %.2f°C | Avg Humidity: %.2f%% | Avg Rainfall: %.2fmm%n",
+                sumTemp / count, sumHumidity / count, sumRain / count);
+        System.out.println("🔥 Hottest Day: " + hottestDay + " (" + maxTemp + "°C)");
+        System.out.println("❄️ Coldest Day: " + coldestDay + " (" + minTemp + "°C)");
+        System.out.println("🌧️ Rainiest Day: " + rainiestDay + " (" + maxRain + "mm)");
+    }
+
+    // Menu
+    public static void main(String[] args) {
+        try {
+            initFile();
+            Scanner sc = new Scanner(System.in);
+
+            while (true) {
+                System.out.println("\n--- Weather Information Logger ---");
+                System.out.println("1. Log today's weather");
+                System.out.println("2. Generate weekly report");
+                System.out.println("3. Generate monthly report");
+                System.out.println("4. Exit");
+                System.out.print("Choose an option: ");
+                int choice = sc.nextInt();
+
+                switch (choice) {
+                    case 1 -> {
+                        System.out.print("Enter temperature (°C): ");
+                        double temp = sc.nextDouble();
+                        System.out.print("Enter humidity (%): ");
+                        double humidity = sc.nextDouble();
+                        System.out.print("Enter rainfall (mm): ");
+                        double rainfall = sc.nextDouble();
+                        logWeather(temp, humidity, rainfall);
+                    }
+                    case 2 -> generateReport(7);
+                    case 3 -> generateReport(30);
+                    case 4 -> {
+                        System.out.println("👋 Exiting...");
+                        return;
+                    }
+                    default -> System.out.println("⚠️ Invalid choice.");
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
